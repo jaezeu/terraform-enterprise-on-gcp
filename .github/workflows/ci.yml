@@ -1,0 +1,88 @@
+name: CI
+
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+    branches: ["**"]
+
+permissions:
+  contents: read
+
+jobs:
+  # ---------------------------------------------------------------------------
+  # Terraform format check (recursive, all .tf files in the repo)
+  # ---------------------------------------------------------------------------
+  terraform-fmt:
+    name: Terraform fmt
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: fmt check
+        run: terraform fmt -check -recursive
+
+  # ---------------------------------------------------------------------------
+  # Terraform init (backend=false, downloads providers) + validate per module
+  # No GCP credentials required — validate is a static analysis step.
+  # ---------------------------------------------------------------------------
+  terraform-validate:
+    name: Terraform validate — ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [vm]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+
+      - name: Init (backend=false — no cloud/GCP credentials needed)
+        run: terraform -chdir=${{ matrix.module }} init -backend=false
+
+      - name: Validate
+        run: terraform -chdir=${{ matrix.module }} validate
+
+  # ---------------------------------------------------------------------------
+  # tflint — static analysis for each root module
+  # ---------------------------------------------------------------------------
+  tflint:
+    name: tflint — ${{ matrix.module }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [vm]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: terraform-linters/setup-tflint@v4
+        with:
+          tflint_version: v0.54.0
+
+      - name: Init tflint plugins
+        run: tflint --init
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Lint ${{ matrix.module }}
+        run: tflint --chdir=${{ matrix.module }} --config="$(pwd)/.tflint.hcl"
+
+  # ---------------------------------------------------------------------------
+  # shellcheck — shell script linting
+  # ---------------------------------------------------------------------------
+  shellcheck:
+    name: shellcheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: shellcheck
+        run: shellcheck scripts/create_tfe_secrets.sh
