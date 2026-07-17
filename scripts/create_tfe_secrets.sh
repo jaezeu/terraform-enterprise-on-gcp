@@ -44,6 +44,23 @@ require() {
   done
 }
 
+generate_mixed_password() {
+  local length="$1"
+  local special_chars='!#%^&*_-'
+  local password
+  local special_index
+
+  while true; do
+    password="$(openssl rand -base64 64 | tr -dc 'A-Za-z0-9' | cut -c1-$((length - 1)))"
+    [[ ${#password} -eq $((length - 1)) ]] || continue
+    [[ "$password" =~ [A-Z] ]] || continue
+    [[ "$password" =~ [a-z] ]] || continue
+    [[ "$password" =~ [0-9] ]] || continue
+    special_index=$((RANDOM % ${#special_chars}))
+    printf '%s%s' "$password" "${special_chars:special_index:1}"
+    return
+  done
+}
 # Creates or updates (adds new version) a GCP Secret Manager secret.
 # $1 = secret name (without project prefix), $2 = description, $3 = value file
 create_or_update_secret() {
@@ -132,20 +149,15 @@ echo
 # Generate passwords
 # ---------------------------------------------------------------------------
 # Encryption password: alphanumeric only (simplest — avoids quoting edge cases)
-ENCRYPTION_PASSWORD="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | head -c 32)"
+ENCRYPTION_PASSWORD="$(openssl rand -base64 48 | tr -dc 'A-Za-z0-9' | cut -c1-32)"
 log "Generated encryption password (32 chars)."
 
 # DB password: must contain uppercase, lowercase, and digit/special per Cloud SQL rules
-DB_PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9!#%^&*_-' | head -c 24)"
-# Ensure complexity: prepend fixed pattern if characters might be missing
-DB_PASSWORD="Aa1${DB_PASSWORD}"
-DB_PASSWORD="${DB_PASSWORD:0:24}"
+DB_PASSWORD="$(generate_mixed_password 24)"
 log "Generated database password (24 chars, mixed complexity)."
 
 # Redis auth token: same character class restrictions as db password
-REDIS_PASSWORD="$(openssl rand -base64 32 | tr -dc 'A-Za-z0-9!#%^&*_-' | head -c 24)"
-REDIS_PASSWORD="Aa1${REDIS_PASSWORD}"
-REDIS_PASSWORD="${REDIS_PASSWORD:0:24}"
+REDIS_PASSWORD="$(generate_mixed_password 24)"
 log "Generated Redis password (24 chars)."
 
 # ---------------------------------------------------------------------------
