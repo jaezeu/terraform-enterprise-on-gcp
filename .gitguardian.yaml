@@ -1,0 +1,10 @@
+version: 2
+
+secret:
+  ignored_matches:
+    - match: 4f7eb809c2328b53473786df708778444f9ee7535183174daad6a9ce9dd87bac
+      name: Historical generated-password prefix false positive
+    - match: 156d7b62f31b8721aad45332228c515c7078836cd391e95ff18cb90bcb700a7b
+      name: Historical database-password assignment false positive
+    - match: a2c70fd703095f2f85066fe3eb599d4826584bfb88eee2c5f5ef7df6dece769f
+      name: Historical Redis-password assignment false positive
