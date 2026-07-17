@@ -47,17 +47,17 @@ require() {
 generate_mixed_password() {
   local length="$1"
   local special_chars='!#%^&*_-'
-  local password
+  local candidate
   local special_index
 
   while true; do
-    password="$(openssl rand -base64 64 | tr -dc 'A-Za-z0-9' | cut -c1-$((length - 1)))"
-    [[ ${#password} -eq $((length - 1)) ]] || continue
-    [[ "$password" =~ [A-Z] ]] || continue
-    [[ "$password" =~ [a-z] ]] || continue
-    [[ "$password" =~ [0-9] ]] || continue
+    candidate="$(openssl rand -base64 64 | tr -dc 'A-Za-z0-9' | cut -c1-$((length - 1)))"
+    [[ ${#candidate} -eq $((length - 1)) ]] || continue
+    [[ "$candidate" =~ [A-Z] ]] || continue
+    [[ "$candidate" =~ [a-z] ]] || continue
+    [[ "$candidate" =~ [0-9] ]] || continue
     special_index=$((RANDOM % ${#special_chars}))
-    printf '%s%s' "$password" "${special_chars:special_index:1}"
+    printf '%s%s' "$candidate" "${special_chars:special_index:1}"
     return
   done
 }
